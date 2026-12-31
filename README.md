@@ -69,7 +69,7 @@ pip install -r backend/requirements.txt
 uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-*(Termux tip: if `pip` tries to compile `pydantic-core`, run `pkg install -y python-pydantic` first.)*
+*(Termux tip: if `pip` needs to build `pydantic-core`, install `pkg install -y rust binutils` first.)*
 
 ### 4. Open in Browser & Enable Airplane Mode
 
