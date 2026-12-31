@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Edge AI Lab — Local Inference Lab</title>
+    <meta
+      name="description"
+      content="Local LLM inference workbench to experiment with temperature, top-p, top-k, repeat_penalty, and live latency metrics."
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-group">
+          <button
+            id="btn-toggle-drawer"
+            class="icon-btn mobile-controls-btn"
+            type="button"
+            aria-label="Open parameters"
+          >
+            Parameters
+          </button>
+          <div class="brand-mark" aria-hidden="true">AI</div>
+          <h1 class="brand-title">Edge AI Lab</h1>
+
+          <nav class="phase-tabs" aria-label="Lab modules">
+            <button id="tab-inference" class="phase-tab active" type="button">
+              1. Inference Lab
+            </button>
+            <button
+              id="tab-rag"
+              class="phase-tab"
+              type="button"
+              data-coming="Phase 2 (coming soon): 100% offline Study RAG with chunks & similarity scores."
+            >
+              2. Study RAG <span class="phase-tag">Phase 2</span>
+            </button>
+            <button
+              id="tab-agent"
+              class="phase-tab"
+              type="button"
+              data-coming="Phase 3 (coming soon): Local agent with tool calling, JSON schemas & SQLite."
+            >
+              3. Local Agent <span class="phase-tag">Phase 3</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="topbar-actions">
+          <button
+            id="status-chip"
+            class="status-chip"
+            type="button"
+            title="Click to re-check llama-server"
+          >
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="status-text" class="status-text">Checking...</span>
+          </button>
+          <button id="btn-clear-chat" class="icon-btn" type="button">
+            Clear
+          </button>
+        </div>
+      </header>
+
+      <div id="drawer-backdrop" class="drawer-backdrop"></div>
+
+      <main class="workspace">
+        <aside id="controls-panel" class="controls-panel" aria-label="Inference controls">
+          <section class="section-block">
+            <div class="section-header">
+              <h2 class="section-label">Quick Presets</h2>
+            </div>
+            <div class="preset-grid">
+              <button class="preset-btn" type="button" data-preset="precise" id="preset-precise">
+                <span class="preset-title">Precise</span>
+                <span class="preset-sub">T 0.2 · Pen 1.05</span>
+              </button>
+              <button class="preset-btn active" type="button" data-preset="balanced" id="preset-balanced">
+                <span class="preset-title">Balanced</span>
+                <span class="preset-sub">T 0.7 · Pen 1.10</span>
+              </button>
+              <button class="preset-btn" type="button" data-preset="chaos" id="preset-chaos">
+                <span class="preset-title">Creative Chaos</span>
+                <span class="preset-sub">T 1.65 · K 80</span>
+              </button>
+              <button class="preset-btn" type="button" data-preset="penalty" id="preset-penalty">
+                <span class="preset-title">Anti-Repetition</span>
+                <span class="preset-sub">Pen 1.75 · T 0.9</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="section-block">
+            <div class="section-header">
+              <h2 class="section-label">Decoding Parameters</h2>
+            </div>
+            <div class="param-list">
+              <div class="param-item">
+                <div class="param-top">
+                  <label class="param-name" for="slider-temp">Temperature</label>
+                  <output id="val-temp" class="param-value" for="slider-temp">0.70</output>
+                </div>
+                <input
+                  id="slider-temp"
+                  type="range"
+                  min="0"
+                  max="2"
+                  step="0.05"
+                  value="0.7"
+                />
+                <p id="hint-temp" class="param-hint">
+                  Balanced: coherent with natural variety.
+                </p>
+              </div>
+
+              <div class="param-item">
+                <div class="param-top">
+                  <label class="param-name" for="slider-top-p">Top-P (Nucleus)</label>
+                  <output id="val-top-p" class="param-value" for="slider-top-p">0.90</output>
+                </div>
+                <input
+                  id="slider-top-p"
+                  type="range"
+                  min="0.05"
+                  max="1"
+                  step="0.05"
+                  value="0.9"
+                />
+                <p class="param-hint">
+                  Samples only from the smallest set of tokens whose probability sums to P.
+                </p>
+              </div>
+
+              <div class="param-item">
+                <div class="param-top">
+                  <label class="param-name" for="slider-top-k">Top-K</label>
+                  <output id="val-top-k" class="param-value" for="slider-top-k">40</output>
+                </div>
+                <input
+                  id="slider-top-k"
+                  type="range"
+                  min="1"
+                  max="100"
+                  step="1"
+                  value="40"
+                />
+                <p class="param-hint">
+                  Limits each step to the top K most likely tokens (1 = greedy decoding).
+                </p>
+              </div>
+
+              <div class="param-item">
+                <div class="param-top">
+                  <label class="param-name" for="slider-penalty">Repeat Penalty</label>
+                  <output id="val-penalty" class="param-value" for="slider-penalty">1.10</output>
+                </div>
+                <input
+                  id="slider-penalty"
+                  type="range"
+                  min="1"
+                  max="2"
+                  step="0.05"
+                  value="1.1"
+                />
+                <p id="hint-penalty" class="param-hint">
+                  Mild: prevents loops without distorting grammar.
+                </p>
+              </div>
+
+              <div class="param-item">
+                <div class="param-top">
+                  <label class="param-name" for="slider-max-tokens">Max Tokens</label>
+                  <output id="val-max-tokens" class="param-value" for="slider-max-tokens">256</output>
+                </div>
+                <input
+                  id="slider-max-tokens"
+                  type="range"
+                  min="64"
+                  max="1024"
+                  step="32"
+                  value="256"
+                />
+              </div>
+            </div>
+          </section>
+
+          <section class="section-block">
+            <div class="section-header">
+              <h2 class="section-label">System Prompt</h2>
+            </div>
+            <div class="persona-chips">
+              <button class="chip-btn" type="button" data-persona="tutor">AI Tutor</button>
+              <button class="chip-btn" type="button" data-persona="comic">Tech Comic</button>
+              <button class="chip-btn" type="button" data-persona="critic">Dramatic Critic</button>
+            </div>
+            <textarea
+              id="system-prompt"
+              class="system-textarea"
+              aria-label="System prompt"
+            >You are a concise, helpful AI assistant. Keep answers clear and punchy.</textarea>
+          </section>
+
+          <section class="section-block">
+            <div class="toggle-row">
+              <div class="toggle-copy">
+                <span class="toggle-title">Keep Chat History</span>
+                <span class="toggle-desc">Turn off to compare the exact same prompt cleanly</span>
+              </div>
+              <label class="switch">
+                <input id="toggle-memory" type="checkbox" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-copy">
+                <span class="toggle-title">Simulated Mode</span>
+                <span class="toggle-desc">Preview UI if llama-server is not running yet</span>
+              </div>
+              <label class="switch">
+                <input id="toggle-demo" type="checkbox" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+          </section>
+        </aside>
+
+        <section class="chat-stage" aria-label="Chat workspace">
+          <div id="connection-banner" class="connection-banner">
+            <span>
+              <code>llama-server</code> not detected at <code>localhost:8080</code>.
+              Start it in Termux or enable <strong>Simulated Mode</strong> on the left.
+            </span>
+            <button id="btn-enable-demo" class="icon-btn" type="button">
+              Try Simulated
+            </button>
+          </div>
+
+          <div id="chat-feed" class="chat-feed">
+            <div id="chat-inner" class="chat-inner">
+              <div id="empty-state" class="empty-state">
+                <span class="empty-kicker">Phase 1 · 100% Offline Inference</span>
+                <h2 class="empty-heading">Explore how a local LLM decodes tokens</h2>
+                <p class="empty-copy">
+                  Adjust <strong>Temperature</strong>, <strong>Top-P</strong>, <strong>Top-K</strong>, and
+                  <strong>Repeat Penalty</strong> between runs to compare coherence, creative chaos,
+                  and live throughput (tok/s) directly on-device.
+                </p>
+                <div class="starter-grid">
+                  <button
+                    class="starter-btn"
+                    type="button"
+                    data-prompt="Explain what a Transformer model is in 3 simple sentences."
+                  >
+                    <span class="starter-tag">Compare T 0.2 vs T 1.65</span>
+                    <span class="starter-text">Explain what a Transformer model is in 3 simple sentences.</span>
+                  </button>
+                  <button
+                    class="starter-btn"
+                    type="button"
+                    data-prompt="Give me a ridiculous excuse for being late using Machine Learning analogies."
+                  >
+                    <span class="starter-tag">Best for Creative Chaos</span>
+                    <span class="starter-text">Give me a ridiculous excuse for being late using ML analogies.</span>
+                  </button>
+                  <button
+                    class="starter-btn"
+                    type="button"
+                    data-prompt="Describe making a cup of coffee as if it were an epic tragic movie scene."
+                  >
+                    <span class="starter-tag">Best for Anti-Repetition 1.75</span>
+                    <span class="starter-text">Describe making coffee like an epic tragic movie scene.</span>
+                  </button>
+                  <button
+                    class="starter-btn"
+                    type="button"
+                    data-prompt="Give me 3 short tips for an aspiring AI Software Engineer."
+                  >
+                    <span class="starter-tag">Balanced mode</span>
+                    <span class="starter-text">Give me 3 short tips for an aspiring AI Software Engineer.</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="composer-wrap">
+            <form id="chat-form" class="composer-box">
+              <textarea
+                id="prompt-input"
+                class="composer-input"
+                rows="1"
+                placeholder="Type a prompt to test the current decoding parameters..."
+                aria-label="Prompt input"
+              ></textarea>
+              <button id="btn-send" class="send-btn" type="submit">Send</button>
+            </form>
+            <div class="composer-footnote">
+              <span>Enter to send · Shift+Enter for newline</span>
+              <span id="live-param-summary">T 0.70 · P 0.90 · K 40 · Pen 1.10</span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
