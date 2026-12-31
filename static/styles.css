@@ -571,12 +571,12 @@ input[type="range"]::-moz-range-thumb {
 
 /* Empty State */
 .empty-state {
-  margin: auto;
-  max-width: 640px;
-  padding: 28px 10px;
+  margin: 0 auto;
+  max-width: 660px;
+  padding: 6px 4px 18px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 
 .empty-kicker {
@@ -589,7 +589,7 @@ input[type="range"]::-moz-range-thumb {
 
 .empty-heading {
   margin: 0;
-  font-size: 26px;
+  font-size: 23px;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.2;
@@ -861,6 +861,32 @@ input[type="range"]::-moz-range-thumb {
 .send-btn.stopping {
   background: var(--danger);
   color: #ffffff;
+}
+
+.rerun-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.rerun-btn.visible {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rerun-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .composer-footnote {

@@ -1,9 +1,37 @@
 (() => {
   const PRESETS = {
-    precise: { temperature: 0.2, top_p: 0.9, top_k: 40, repeat_penalty: 1.05, max_tokens: 256 },
-    balanced: { temperature: 0.7, top_p: 0.9, top_k: 40, repeat_penalty: 1.1, max_tokens: 256 },
-    chaos: { temperature: 1.65, top_p: 0.98, top_k: 80, repeat_penalty: 1.1, max_tokens: 256 },
-    penalty: { temperature: 0.9, top_p: 0.95, top_k: 50, repeat_penalty: 1.75, max_tokens: 256 },
+    precise: {
+      temperature: 0.15,
+      min_p: 0.05,
+      top_p: 0.9,
+      top_k: 40,
+      repeat_penalty: 1.05,
+      max_tokens: 256,
+    },
+    balanced: {
+      temperature: 0.7,
+      min_p: 0.05,
+      top_p: 0.9,
+      top_k: 40,
+      repeat_penalty: 1.1,
+      max_tokens: 256,
+    },
+    chaos: {
+      temperature: 1.85,
+      min_p: 0.0,
+      top_p: 1.0,
+      top_k: 100,
+      repeat_penalty: 1.1,
+      max_tokens: 256,
+    },
+    penalty: {
+      temperature: 0.95,
+      min_p: 0.0,
+      top_p: 0.98,
+      top_k: 80,
+      repeat_penalty: 1.95,
+      max_tokens: 256,
+    },
   };
 
   const PERSONAS = {
@@ -17,6 +45,7 @@
 
   const state = {
     messages: [],
+    lastPrompt: "",
     isStreaming: false,
     abortController: null,
     connected: false,
@@ -26,18 +55,21 @@
 
   const $ = (id) => document.getElementById(id);
   const sliderTemp = $("slider-temp");
+  const sliderMinP = $("slider-min-p");
   const sliderTopP = $("slider-top-p");
   const sliderTopK = $("slider-top-k");
   const sliderPenalty = $("slider-penalty");
   const sliderMaxTokens = $("slider-max-tokens");
 
   const valTemp = $("val-temp");
+  const valMinP = $("val-min-p");
   const valTopP = $("val-top-p");
   const valTopK = $("val-top-k");
   const valPenalty = $("val-penalty");
   const valMaxTokens = $("val-max-tokens");
 
   const hintTemp = $("hint-temp");
+  const hintMinP = $("hint-min-p");
   const hintPenalty = $("hint-penalty");
   const liveSummary = $("live-param-summary");
 
@@ -56,6 +88,7 @@
   const chatForm = $("chat-form");
   const promptInput = $("prompt-input");
   const btnSend = $("btn-send");
+  const btnRerun = $("btn-rerun");
   const btnClear = $("btn-clear-chat");
 
   const controlsPanel = $("controls-panel");
@@ -74,6 +107,7 @@
   function getParams() {
     return {
       temperature: parseFloat(sliderTemp.value),
+      min_p: parseFloat(sliderMinP.value),
       top_p: parseFloat(sliderTopP.value),
       top_k: parseInt(sliderTopK.value, 10),
       repeat_penalty: parseFloat(sliderPenalty.value),
@@ -82,38 +116,48 @@
   }
 
   function formatParamStamp(p) {
-    return `T ${p.temperature.toFixed(2)} · P ${p.top_p.toFixed(2)} · K ${p.top_k} · Pen ${p.repeat_penalty.toFixed(2)}`;
+    return `T ${p.temperature.toFixed(2)} · MinP ${p.min_p.toFixed(2)} · P ${p.top_p.toFixed(2)} · K ${p.top_k} · Pen ${p.repeat_penalty.toFixed(2)}`;
   }
 
   function syncSliderDisplays() {
     const p = getParams();
     valTemp.textContent = p.temperature.toFixed(2);
+    valMinP.textContent = p.min_p.toFixed(2);
     valTopP.textContent = p.top_p.toFixed(2);
     valTopK.textContent = String(p.top_k);
     valPenalty.textContent = p.repeat_penalty.toFixed(2);
     valMaxTokens.textContent = String(p.max_tokens);
     liveSummary.textContent = formatParamStamp(p);
 
-    valTemp.classList.toggle("zone-extreme", p.temperature >= 1.35);
+    valTemp.classList.toggle("zone-extreme", p.temperature >= 1.45);
     if (p.temperature <= 0.25) {
       hintTemp.textContent = "Highly deterministic: ideal for facts, JSON, and code.";
     } else if (p.temperature <= 0.9) {
       hintTemp.textContent = "Balanced: coherent with natural variety.";
-    } else if (p.temperature <= 1.3) {
+    } else if (p.temperature <= 1.4) {
       hintTemp.textContent = "Creative: surprising word choices and playful phrasing.";
     } else {
-      hintTemp.textContent = "Chaos zone! Low-probability tokens win—expect wild output.";
+      hintTemp.textContent = "Chaos zone! With Min-P=0, low-probability tokens go wild.";
     }
 
-    valPenalty.classList.toggle("zone-extreme", p.repeat_penalty >= 1.45);
+    valMinP.classList.toggle("zone-extreme", p.min_p === 0);
+    if (p.min_p === 0) {
+      hintMinP.textContent = "Guardrail OFF (0.00): unlocks unfiltered tail tokens & real chaos.";
+    } else if (p.min_p <= 0.1) {
+      hintMinP.textContent = "Active guardrail: filters out low-probability wild tokens.";
+    } else {
+      hintMinP.textContent = "Strict filter: only high-confidence tokens survive.";
+    }
+
+    valPenalty.classList.toggle("zone-extreme", p.repeat_penalty >= 1.55);
     if (p.repeat_penalty <= 1.05) {
       hintPenalty.textContent = "Minimal penalty: model may repeat phrases if stuck.";
     } else if (p.repeat_penalty <= 1.25) {
       hintPenalty.textContent = "Mild: prevents loops without distorting grammar.";
-    } else if (p.repeat_penalty <= 1.5) {
+    } else if (p.repeat_penalty <= 1.55) {
       hintPenalty.textContent = "Strong: actively steers away from previously used words.";
     } else {
-      hintPenalty.textContent = "Extreme! Avoids even common words, forcing bizarre synonyms.";
+      hintPenalty.textContent = "Extreme! Bans even common words, forcing bizarre synonyms.";
     }
   }
 
@@ -125,6 +169,7 @@
     const cfg = PRESETS[name];
     if (!cfg) return;
     sliderTemp.value = cfg.temperature;
+    sliderMinP.value = cfg.min_p;
     sliderTopP.value = cfg.top_p;
     sliderTopK.value = cfg.top_k;
     sliderPenalty.value = cfg.repeat_penalty;
@@ -264,6 +309,7 @@
     state.isStreaming = active;
     btnSend.textContent = active ? "Stop" : "Send";
     btnSend.classList.toggle("stopping", active);
+    btnRerun.disabled = active;
   }
 
   async function sendPrompt(rawText) {
@@ -274,6 +320,9 @@
       showToast("Start llama-server or enable 'Simulated Mode' to test.");
       return;
     }
+
+    state.lastPrompt = text;
+    btnRerun.classList.add("visible");
 
     const params = getParams();
     appendUserMessage(text);
@@ -379,7 +428,7 @@
     }
   }
 
-  [sliderTemp, sliderTopP, sliderTopK, sliderPenalty, sliderMaxTokens].forEach((el) => {
+  [sliderTemp, sliderMinP, sliderTopP, sliderTopK, sliderPenalty, sliderMaxTokens].forEach((el) => {
     el.addEventListener("input", () => {
       clearActivePresets();
       syncSliderDisplays();
@@ -430,9 +479,17 @@
 
   statusChip.addEventListener("click", () => checkHealth(false));
 
+  btnRerun.addEventListener("click", () => {
+    if (!state.isStreaming && state.lastPrompt) {
+      sendPrompt(state.lastPrompt);
+    }
+  });
+
   btnClear.addEventListener("click", () => {
     if (state.abortController) state.abortController.abort();
     state.messages = [];
+    state.lastPrompt = "";
+    btnRerun.classList.remove("visible");
     chatInner.querySelectorAll(".msg").forEach((el) => el.remove());
     if (emptyState) emptyState.style.display = "flex";
     showToast("Chat cleared");

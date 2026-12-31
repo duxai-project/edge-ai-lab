@@ -6,7 +6,7 @@
     <title>Edge AI Lab — Local Inference Lab</title>
     <meta
       name="description"
-      content="Local LLM inference workbench to experiment with temperature, top-p, top-k, repeat_penalty, and live latency metrics."
+      content="Local LLM inference workbench to experiment with temperature, top-p, top-k, min-p, repeat_penalty, and live latency metrics."
     />
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
@@ -75,19 +75,19 @@
             <div class="preset-grid">
               <button class="preset-btn" type="button" data-preset="precise" id="preset-precise">
                 <span class="preset-title">Precise</span>
-                <span class="preset-sub">T 0.2 · Pen 1.05</span>
+                <span class="preset-sub">T 0.15 · MinP 0.05</span>
               </button>
               <button class="preset-btn active" type="button" data-preset="balanced" id="preset-balanced">
                 <span class="preset-title">Balanced</span>
-                <span class="preset-sub">T 0.7 · Pen 1.10</span>
+                <span class="preset-sub">T 0.70 · MinP 0.05</span>
               </button>
               <button class="preset-btn" type="button" data-preset="chaos" id="preset-chaos">
                 <span class="preset-title">Creative Chaos</span>
-                <span class="preset-sub">T 1.65 · K 80</span>
+                <span class="preset-sub">T 1.85 · MinP 0.00</span>
               </button>
               <button class="preset-btn" type="button" data-preset="penalty" id="preset-penalty">
                 <span class="preset-title">Anti-Repetition</span>
-                <span class="preset-sub">Pen 1.75 · T 0.9</span>
+                <span class="preset-sub">Pen 1.95 · MinP 0.00</span>
               </button>
             </div>
           </section>
@@ -106,12 +106,30 @@
                   id="slider-temp"
                   type="range"
                   min="0"
-                  max="2"
+                  max="2.5"
                   step="0.05"
                   value="0.7"
                 />
                 <p id="hint-temp" class="param-hint">
                   Balanced: coherent with natural variety.
+                </p>
+              </div>
+
+              <div class="param-item">
+                <div class="param-top">
+                  <label class="param-name" for="slider-min-p">Min-P (Guardrail)</label>
+                  <output id="val-min-p" class="param-value" for="slider-min-p">0.05</output>
+                </div>
+                <input
+                  id="slider-min-p"
+                  type="range"
+                  min="0"
+                  max="0.5"
+                  step="0.01"
+                  value="0.05"
+                />
+                <p id="hint-min-p" class="param-hint">
+                  Active guardrail: filters out low-probability wild tokens.
                 </p>
               </div>
 
@@ -129,7 +147,7 @@
                   value="0.9"
                 />
                 <p class="param-hint">
-                  Samples only from the smallest set of tokens whose probability sums to P.
+                  Samples only from the smallest set of tokens summing to probability P.
                 </p>
               </div>
 
@@ -160,7 +178,7 @@
                   id="slider-penalty"
                   type="range"
                   min="1"
-                  max="2"
+                  max="2.2"
                   step="0.05"
                   value="1.1"
                 />
@@ -244,33 +262,33 @@
                 <span class="empty-kicker">Phase 1 · 100% Offline Inference</span>
                 <h2 class="empty-heading">Explore how a local LLM decodes tokens</h2>
                 <p class="empty-copy">
-                  Adjust <strong>Temperature</strong>, <strong>Top-P</strong>, <strong>Top-K</strong>, and
-                  <strong>Repeat Penalty</strong> between runs to compare coherence, creative chaos,
-                  and live throughput (tok/s) directly on-device.
+                  Adjust <strong>Temperature</strong>, <strong>Min-P</strong>, <strong>Top-P</strong>,
+                  <strong>Top-K</strong>, and <strong>Repeat Penalty</strong> between runs to compare
+                  coherence, unfiltered chaos, and live throughput (tok/s) on-device.
                 </p>
                 <div class="starter-grid">
                   <button
                     class="starter-btn"
                     type="button"
-                    data-prompt="Explain what a Transformer model is in 3 simple sentences."
+                    data-prompt="Give me a short, ridiculous excuse for arriving late to work using Machine Learning terms."
                   >
-                    <span class="starter-tag">Compare T 0.2 vs T 1.65</span>
-                    <span class="starter-text">Explain what a Transformer model is in 3 simple sentences.</span>
+                    <span class="starter-tag">Best for 3-preset showdown</span>
+                    <span class="starter-text">Give me a short, ridiculous excuse for arriving late using ML terms.</span>
                   </button>
                   <button
                     class="starter-btn"
                     type="button"
-                    data-prompt="Give me a ridiculous excuse for being late using Machine Learning analogies."
+                    data-prompt="Explain what a Transformer model is in 3 simple sentences."
                   >
-                    <span class="starter-tag">Best for Creative Chaos</span>
-                    <span class="starter-text">Give me a ridiculous excuse for being late using ML analogies.</span>
+                    <span class="starter-tag">Compare T 0.15 vs T 1.85</span>
+                    <span class="starter-text">Explain what a Transformer model is in 3 simple sentences.</span>
                   </button>
                   <button
                     class="starter-btn"
                     type="button"
                     data-prompt="Describe making a cup of coffee as if it were an epic tragic movie scene."
                   >
-                    <span class="starter-tag">Best for Anti-Repetition 1.75</span>
+                    <span class="starter-tag">Best for Anti-Repetition 1.95</span>
                     <span class="starter-text">Describe making coffee like an epic tragic movie scene.</span>
                   </button>
                   <button
@@ -295,11 +313,19 @@
                 placeholder="Type a prompt to test the current decoding parameters..."
                 aria-label="Prompt input"
               ></textarea>
+              <button
+                id="btn-rerun"
+                class="rerun-btn"
+                type="button"
+                title="Re-run the last prompt with the current parameters"
+              >
+                ↻ Re-run
+              </button>
               <button id="btn-send" class="send-btn" type="submit">Send</button>
             </form>
             <div class="composer-footnote">
               <span>Enter to send · Shift+Enter for newline</span>
-              <span id="live-param-summary">T 0.70 · P 0.90 · K 40 · Pen 1.10</span>
+              <span id="live-param-summary">T 0.70 · MinP 0.05 · P 0.90 · K 40 · Pen 1.10</span>
             </div>
           </div>
         </section>

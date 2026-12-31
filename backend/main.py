@@ -18,7 +18,7 @@ LLAMA_SERVER_URL = os.getenv("LLAMA_SERVER_URL", "http://127.0.0.1:8080").rstrip
 app = FastAPI(
     title="Edge AI Lab — Local Inference Lab",
     description="Local LLM inference workbench to explore decoding parameters and live latency metrics.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -34,10 +34,11 @@ class ChatRequest(BaseModel):
     system_prompt: Optional[str] = (
         "You are a concise, helpful AI assistant. Keep answers clear and punchy."
     )
-    temperature: float = Field(0.7, ge=0.0, le=2.0)
+    temperature: float = Field(0.7, ge=0.0, le=2.5)
     top_p: float = Field(0.9, ge=0.05, le=1.0)
     top_k: int = Field(40, ge=1, le=200)
-    repeat_penalty: float = Field(1.1, ge=1.0, le=2.0)
+    min_p: float = Field(0.05, ge=0.0, le=1.0)
+    repeat_penalty: float = Field(1.1, ge=1.0, le=2.2)
     max_tokens: int = Field(256, ge=16, le=2048)
     demo_mode: bool = False
 
@@ -102,13 +103,13 @@ async def demo_stream(req: ChatRequest) -> AsyncGenerator[str, None]:
     start = time.perf_counter()
     await asyncio.sleep(0.16)
 
-    if req.temperature >= 1.35:
+    if req.temperature >= 1.5 and req.min_p <= 0.01:
         sample = (
-            "[Simulated · High Temp] Sorry I'm late! My alarm clock overfit to a skateboarding "
+            "[Simulated · Unfiltered Chaos] Sorry I'm late! My alarm clock overfit to a skateboarding "
             "penguin, my espresso gradient exploded into Jupiter's orbit, and the crosswalk "
             "randomly applied 90% dropout right as I stepped onto the hyper-dimensional curb."
         )
-    elif req.repeat_penalty >= 1.45:
+    elif req.repeat_penalty >= 1.6:
         sample = (
             "[Simulated · Extreme Penalty] Avoiding previously emitted words forces bizarre "
             "synonyms rapidly: standard articles vanish, peculiar vocabulary surfaces, syntax "
@@ -122,7 +123,7 @@ async def demo_stream(req: ChatRequest) -> AsyncGenerator[str, None]:
         )
     else:
         sample = (
-            "[Simulated · Balanced] With moderate `temperature` and `top_p=0.90`, the model "
+            "[Simulated · Balanced] With moderate `temperature` and `min_p=0.05`, the model "
             "balances coherence and variety. Once `llama-server` is running on your Tab S11, "
             "this interface streams directly from your local GGUF model."
         )
@@ -168,6 +169,7 @@ async def llama_stream(req: ChatRequest, request: Request) -> AsyncGenerator[str
         "temperature": req.temperature,
         "top_p": req.top_p,
         "top_k": req.top_k,
+        "min_p": req.min_p,
         "repeat_penalty": req.repeat_penalty,
         "max_tokens": req.max_tokens,
         "stream": True,
