@@ -69,7 +69,7 @@ pip install -r backend/requirements.txt
 uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-*(Termux tip: if `pip` needs to build `pydantic-core`, install `pkg install -y rust binutils` first.)*
+*(Dependencies are pinned to pure-Python wheels so Termux installs in seconds—no Rust compilation needed.)*
 
 ### 4. Open in Browser & Enable Airplane Mode
 
