@@ -1,6 +1,8 @@
 # Edge AI Lab — Phase 1: Local Inference Lab
 
-![Edge AI Lab Architecture](assets/architecture-intro.jpg)
+[![Edge AI Lab Architecture — Watch Demo on YouTube](assets/architecture-intro.jpg)](https://youtu.be/rrD0s5CGvIE)
+
+> **Watch the full 100% offline Airplane Mode demo on YouTube:** https://youtu.be/rrD0s5CGvIE
 
 A lightweight, **100% offline LLM workbench** running on a **Samsung Galaxy Tab S11** (Android + Termux) to explore how decoding parameters shape language model outputs in real time.
 
